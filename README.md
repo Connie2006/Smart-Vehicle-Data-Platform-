@@ -1,110 +1,260 @@
-# Smart-Vehicle-Data-Platform-
-Companies operating large vehicle fleets lose money and risk lives due to unexpected breakdowns. Although vehicle components gradually degrade, warning signs often exist in vehicle data long before failure. Without intelligent monitoring, these signs go unnoticed, leading to costly repairs, delays, stranded drivers and potential safety incidents.
-# Smart Vehicle Data Platform
+# Smart Vehicle Data Platform 🚗
 
-**Early-warning condition monitoring for EV fleets.** It ingests vehicle telemetry, learns what *normal* looks like for each individual vehicle, flags developing faults hours before a simple limit alarm would, and turns them into a short, explained, actionable maintenance list.
+**An intelligent early-warning system for electric vehicle (EV) fleets.**
 
+## Overview
 
-## The problem
+Companies operating large vehicle fleets lose money and risk lives due to unexpected breakdowns. Although vehicle components gradually wear down, warning signs often appear in vehicle data long before a failure occurs. Without intelligent monitoring, these signs can go unnoticed, resulting in expensive repairs, delays, stranded drivers and safety risks.
 
-Fleet operators (delivery, ride-hailing, public transport, logistics) lose money and safety margin to **unplanned breakdowns**. Two things make this hard to prevent:
+The **Smart Vehicle Data Platform** helps prevent unexpected breakdowns by monitoring vehicle data, identifying unusual behaviour and detecting potential faults before they become serious.
 
-1. **Fixed thresholds are blunt.** A "battery > 45 °C" alarm fires only once the fault is advanced, and it also fires on harmless one-off spikes, so people learn to ignore it (*alert fatigue*).
-2. **Every vehicle is different.** 40 °C may be normal for one vehicle at speed on a hot day and alarming for another.
+It learns what is normal for each vehicle, detects changes in performance and provides maintenance alerts with clear explanations and recommended actions.
 
-This platform addresses both: it compares each vehicle to **its own baseline at the same load**, ignores transient spikes, and delivers a **plain-English reason and recommended next step** for each incident, with an acknowledge/resolve workflow so nothing gets lost.
+## The Problem
 
-> **Decision support only.** Limits are illustrative defaults; real limits come from the manufacturer. Never use this as the sole basis for deciding a vehicle is safe to drive.
+Fleet operators, including delivery companies, logistics businesses, ride-hailing services and public transport providers, face two major challenges:
 
-## Results (synthetic fleets with known, injected faults)
+1. **Fixed warning limits:** Traditional alerts only trigger when a reading exceeds a set limit. This can mean detecting problems too late or generating unnecessary alerts from temporary changes.
+2. **Different vehicle behaviour:** Every vehicle is different. A temperature that is normal for one vehicle may indicate a problem in another.
 
-`python -m scripts.evaluate --seeds 40` → 80 fault cases and 80 healthy-vehicle runs:
+### Our Solution
 
-| Metric | This platform | Naive "reading > limit" rule |
-|---|---|---|
-| Faults detected | **80 / 80** | n/a (fires late) |
-| Alarm timing | median **6.5 h earlier** than the naive rule (range 0.2–14.2 h) | baseline |
-| False alarms on healthy vehicles | **0 / 80** runs | 40 / 80 runs (a harmless spike trips it) |
+The platform monitors each vehicle according to its own normal operating behaviour. It identifies unusual changes, filters out temporary spikes and highlights potential problems.
 
-Median detection delay after true fault onset: 5.8 h. **Honest caveat:** these numbers prove the *logic* on simulated data. Real-world accuracy requires real fleet data with verified repair outcomes (see Roadmap).
+Each alert includes:
+- A risk level.
+- An explanation of the detected problem.
+- A recommended maintenance action.
+- An option to acknowledge or resolve the incident.
 
-## How it works
+> **Note:** This platform is designed to support maintenance decisions, not replace professional inspections or manufacturer safety guidelines. All warning limits are illustrative.
+
+## Key Results
+
+The platform was tested using simulated vehicle data with intentionally introduced faults.
+
+**Evaluation:** `python -m scripts.evaluate --seeds 40`
+
+| Performance Metric | Platform Results |
+|---|---:|
+| Fault cases detected | 80 / 80 |
+| Healthy runs without false alarms | 80 / 80 |
+| Median early detection | 6.5 hours |
+| Median detection delay after fault onset | 5.8 hours |
+
+Compared with a basic fixed-limit alarm, the platform detected developing faults earlier and avoided false alarms caused by harmless temperature spikes.
+
+**Important:** These results are based on simulated data. Real-world performance still needs to be tested using actual vehicle data and verified maintenance records.
+
+## How It Works
+
+The platform follows a simple process:
+
+1. **Collect data:** Receives vehicle information from CSV files, APIs or a simulator.
+2. **Process data:** Checks, cleans and stores incoming readings.
+3. **Learn vehicle behaviour:** Establishes a normal performance baseline for each vehicle.
+4. **Detect unusual changes:** Identifies gradual deterioration, abnormal readings and unusual patterns.
+5. **Generate alerts:** Creates maintenance incidents when warning signs persist.
+6. **Display results:** Shows vehicle health, risk levels and recommended actions on a dashboard.
+
+### System Architecture
 
 ```mermaid
 flowchart LR
-  A[Telemetry: CSV / API / simulator] --> B[Validate + de-duplicate]
-  B --> C[(SQLite)]
-  C --> D[Per-vehicle baseline<br/>signal = f(load)]
-  D --> E[Risk score<br/>limits + drift + Isolation Forest]
-  E --> F[Incident engine<br/>persistence + clear rules]
-  F --> G[FastAPI]
-  G --> H[Streamlit dashboard]
+    A[Vehicle Data] --> B[Data Validation]
+    B --> C[(SQLite Database)]
+    C --> D[Vehicle Monitoring]
+    D --> E[Risk Detection]
+    E --> F[Maintenance Alerts]
+    F --> G[FastAPI]
+    G --> H[Streamlit Dashboard]
 ```
 
-1. **Own normal.** Each vehicle's earliest readings fit `signal = a + b × load` (speed for temperatures/vibration, state of charge for voltage).
-2. **Drift.** A rolling median of the deviation, measured in that vehicle's own noise units, is robust to spikes but follows real ramps.
-3. **Limits.** Median-filtered readings beyond warning/critical limits add risk irrespective of history.
-4. **Pattern check.** An Isolation Forest trained only on early baseline behaviour (no fabricated labels) adds *supporting* evidence for unusual combinations; it cannot open an incident alone.
-5. **Incidents.** Opens after 4 consecutive elevated readings, closes after 6 normal ones; offline vehicles (no data for 2 h) get their own incident. Each carries an explanation and a recommended action; a trend projection estimates hours until a warning limit.
+## Main Features
 
-## Quick start (Python 3.10+)
+- **Vehicle Monitoring:** Tracks battery temperature, voltage, motor temperature, vibration and other vehicle readings.
+- **Individual Vehicle Baselines:** Learns the normal operating behaviour of each vehicle.
+- **Early Fault Detection:** Identifies unusual changes before they become serious.
+- **Risk Scoring:** Combines warning limits, performance changes and machine learning.
+- **Maintenance Alerts:** Provides clear explanations and recommended actions.
+- **Incident Management:** Allows users to acknowledge and resolve maintenance alerts.
+- **Offline Detection:** Identifies vehicles that stop sending data.
+- **Fleet Dashboard:** Displays vehicle status, performance and maintenance priorities.
+
+## Technologies Used
+
+| Technology | Purpose |
+|---|---|
+| Python | Main programming language |
+| Pandas & NumPy | Data processing and analysis |
+| Scikit-learn | Machine learning and anomaly detection |
+| Isolation Forest | Detecting unusual vehicle behaviour |
+| SQLite | Data storage |
+| FastAPI | Backend API |
+| Streamlit | Interactive dashboard |
+| Pytest | Automated testing |
+
+## Getting Started
+
+### Requirements
+- Python 3.10 or later.
+- pip (Python package manager).
+
+### 1. Clone the repository
+
+```bash
+git clone <repository-url>
+cd Smart-Vehicle-Data-Platform
+```
+
+### 2. Create a virtual environment
 
 ```bash
 python -m venv .venv
-.venv\Scripts\Activate.ps1          # Windows PowerShell   (macOS/Linux: source .venv/bin/activate)
-pip install -r requirements.txt
-
-python -m src.ingest --demo         # load synthetic fleet, train, score
-uvicorn api.main:app --reload       # terminal 1  -> http://127.0.0.1:8000/docs
-streamlit run dashboard/app.py      # terminal 2  -> http://localhost:8501
-python -m pytest                    # 26 tests
 ```
 
-## Using your own data
+Activate it:
 
-Send a CSV (dashboard sidebar, or `python -m src.ingest --csv file.csv`) with columns:
+**Windows PowerShell**
+```bash
+.venv\Scripts\Activate.ps1
+```
 
-`vehicle_id, timestamp, speed_kmh, battery_temp_c, battery_voltage_v, state_of_charge_pct, motor_temp_c, vibration_mm_s, odometer_km`
+**macOS / Linux**
+```bash
+source .venv/bin/activate
+```
 
-Timestamps without a zone are treated as UTC. Impossible values are rejected, duplicates ignored, missing sensor values tolerated. A vehicle needs roughly 60 readings before its own baseline is trusted (until then the fleet average is used). `data/sample_telemetry.csv` is an example (historical, so its vehicles correctly show as *Offline*). Live systems can `POST /telemetry` with `{"readings": [...]}`.
+### 3. Install dependencies
 
-## API
+```bash
+pip install -r requirements.txt
+```
 
-| Endpoint | Purpose |
-|---|---|
-| `GET /vehicles`, `/fleet/summary` | Fleet status, KPIs |
-| `GET /vehicles/{id}/history` | Readings with scores and explanations |
-| `GET /incidents` | Incidents (`status`, `active_only` filters) |
-| `POST /incidents/{id}/acknowledge` · `/resolve` | Maintenance workflow (optional note) |
-| `POST /telemetry` | Ingest real readings (validated, de-duplicated, re-scored) |
-| `POST /demo/reset` · `POST /train` | Reload demo fleet · refit anomaly model |
-| `GET /model/info`, `/health` | Transparency: limits, rules, version |
+### 4. Load the demo data
 
-Set `API_KEY` to require an `X-API-Key` header on write endpoints.
+```bash
+python -m src.ingest --demo
+```
 
-## Project layout
+### 5. Start the API
+
+```bash
+uvicorn api.main:app --reload
+```
+
+API documentation: `http://127.0.0.1:8000/docs`
+
+### 6. Start the dashboard
+
+Open another terminal and run:
+
+```bash
+streamlit run dashboard/app.py
+```
+
+Dashboard: `http://localhost:8501`
+
+### 7. Run automated tests
+
+```bash
+python -m pytest
+```
+
+## Using Your Own Vehicle Data
+
+The platform supports CSV uploads and API integration.
+
+Your CSV file should contain the following columns:
 
 ```text
-api/main.py          FastAPI service
-dashboard/app.py     Streamlit UI (action list, vehicle detail, data health, how it works)
-ml/config.py         Limits, windows, wording: the single source of truth
-ml/features.py       Per-vehicle baselines and drift features
-ml/risk_model.py     Hybrid explainable risk scoring
-src/alerts.py        Incident rules (persistence, clearing, offline)
-src/pipeline.py      ingest -> score -> incidents -> fleet status
-src/database.py      SQLite schema
-src/models.py        Input validation
-src/simulator.py     Fleet simulator with gradual faults
-scripts/evaluate.py  Ground-truth evaluation
-tests/               26 tests
+vehicle_id
+timestamp
+speed_kmh
+battery_temp_c
+battery_voltage_v
+state_of_charge_pct
+motor_temp_c
+vibration_mm_s
+odometer_km
 ```
 
-## Limitations and roadmap
+The platform validates incoming data, removes duplicates and handles missing sensor readings.
 
-- **Synthetic data only so far.** Next: a permissioned telematics source (OBD-II logger or an OEM/telematics API) and service-history labels to measure precision/recall on a held-out period.
-- Scoring recomputes the whole fleet each time: fine for hundreds of vehicles; at scale, make it incremental per vehicle.
-- SQLite → PostgreSQL for multi-user deployment; add per-user authentication and audit logs.
-- Containerise (Docker) and deploy; add notifications (email/WhatsApp/Slack) for new High incidents.
-- Add cost modelling (breakdown cost avoided vs. inspection cost) to tune thresholds per operator.
+It needs approximately 60 readings per vehicle to establish a reliable individual baseline. Until then, it uses the fleet average.
 
-MIT licence.
+Live vehicle data can also be submitted through the API.
+
+## API Endpoints
+
+| Endpoint | Function |
+|---|---|
+| `GET /vehicles` | View all vehicles |
+| `GET /fleet/summary` | View fleet statistics |
+| `GET /vehicles/{id}/history` | View vehicle history |
+| `GET /incidents` | View maintenance alerts |
+| `POST /telemetry` | Submit vehicle data |
+| `POST /incidents/{id}/acknowledge` | Acknowledge an alert |
+| `POST /incidents/{id}/resolve` | Resolve an alert |
+| `POST /demo/reset` | Reset demo data |
+| `POST /train` | Retrain the anomaly detection model |
+| `GET /model/info` | View model information |
+| `GET /health` | Check API status |
+
+Write endpoints can be protected using an API key.
+
+## Project Structure
+
+```text
+Smart-Vehicle-Data-Platform/
+│
+├── api/
+│   └── main.py
+│
+├── dashboard/
+│   └── app.py
+│
+├── ml/
+│   ├── config.py
+│   ├── features.py
+│   └── risk_model.py
+│
+├── src/
+│   ├── alerts.py
+│   ├── pipeline.py
+│   ├── database.py
+│   ├── models.py
+│   └── simulator.py
+│
+├── scripts/
+│   └── evaluate.py
+│
+├── tests/
+│
+├── data/
+│   └── sample_telemetry.csv
+│
+└── requirements.txt
+```
+
+## Future Improvements
+
+The project is currently tested using simulated vehicle data. Future development will focus on:
+
+- Integrating real vehicle data through OBD-II devices and telematics APIs.
+- Using actual maintenance records to improve fault predictions.
+- Moving from SQLite to PostgreSQL.
+- Adding user authentication and access control.
+- Deploying the platform using Docker and cloud services.
+- Introducing email and WhatsApp maintenance notifications.
+- Adding maintenance cost estimates to help fleet operators make better decisions.
+
+## Project Status
+
+**Currently:** Developed and tested using synthetic vehicle data.
+
+**Next milestone:** Integration with real vehicle telemetry and maintenance records.
+
+## Licence
+
+This project is licensed under the MIT Licence.
